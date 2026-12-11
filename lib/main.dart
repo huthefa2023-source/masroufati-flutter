@@ -128,25 +128,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  List<TransactionItem> get _filteredItems {
-    return _items.where((item) {
-      final matchesType = _filterType == 'all' || item.type == _filterType;
-      final q = _searchQuery.trim().toLowerCase();
-      final matchesSearch = q.isEmpty ||
-          item.title.toLowerCase().contains(q) ||
-          item.category.toLowerCase().contains(q) ||
-          item.notes.toLowerCase().contains(q);
-      return matchesType && matchesSearch;
-    }).toList();
-  }
+  
 
-  double get _totalIncome => _filteredItems
-      .where((e) => e.type == 'income')
-      .fold(0.0, (sum, e) => sum + e.amount);
+  
 
-  double get _totalExpense => _filteredItems
-      .where((e) => e.type == 'expense')
-      .fold(0.0, (sum, e) => sum + e.amount);
+  
 
   void _showAddDialog() {
     String type = 'expense';
@@ -371,10 +357,156 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   int _bannerIndex = 0;
+  int _navIndex = 0; // 0: الرئيسية، 1: الدخل، 2: الخرج
+  final List> _entries = [];
+
+  double get _totalIncome {
+    double sum = 0;
+    for (final e in _entries) {
+      if (e["type"] == "income") {
+        sum += (e["amount"] as num?)?.toDouble() ?? 0;
+      }
+    }
+    return sum;
+  }
+
+  double get _totalExpense {
+    double sum = 0;
+    for (final e in _entries) {
+      if (e["type"] == "expense") {
+        sum += (e["amount"] as num?)?.toDouble() ?? 0;
+      }
+    }
+    return sum;
+  }
+
+  List> get _filteredItems {
+    if (_navIndex == 1) {
+      return _entries.where((e) => e["type"] == "income").toList();
+    }
+    if (_navIndex == 2) {
+      return _entries.where((e) => e["type"] == "expense").toList();
+    }
+    return _entries;
+  }
 
   String _fmtNum(double v) {
     final s = NumberFormat("#,##0.##", "en_US").format(v.abs());
     return v < 0 ? "-$s" : s;
+  }
+
+  void _openAddEntrySheet({String initialType = "expense"}) {
+    String selectedType = initialType;
+    final titleCtrl = TextEditingController();
+    final amountCtrl = TextEditingController();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                18,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 24,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    "إضافة عملية جديدة",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(
+                        value: "expense",
+                        label: Text("خرج"),
+                        icon: Icon(Icons.north_east_rounded),
+                      ),
+                      ButtonSegment(
+                        value: "income",
+                        label: Text("دخل"),
+                        icon: Icon(Icons.south_west_rounded),
+                      ),
+                    ],
+                    selected: {selectedType},
+                    onSelectionChanged: (val) {
+                      setModalState(() => selectedType = val.first);
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: amountCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: "المبلغ",
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: titleCtrl,
+                    decoration: InputDecoration(
+                      labelText: "البيان / الوصف",
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF2B8A78),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () {
+                      final amount = double.tryParse(amountCtrl.text.trim()) ?? 0;
+                      if (amount <= 0) return;
+                      final desc = titleCtrl.text.trim().isEmpty
+                          ? (selectedType == "income" ? "إيراد جديد" : "مصروف جديد")
+                          : titleCtrl.text.trim();
+                      setState(() {
+                        _entries.insert(0, {
+                          "title": desc,
+                          "amount": amount,
+                          "type": selectedType,
+                          "date": DateFormat("yyyy-MM-dd").format(DateTime.now()),
+                        });
+                      });
+                      Navigator.pop(ctx);
+                    },
+                    child: const Text(
+                      "حفظ العملية",
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   Widget _buildMiniSummaryTile({
@@ -382,56 +514,60 @@ class _HomeScreenState extends State<HomeScreen> {
     required String amount,
     required Color color,
     required IconData icon,
+    VoidCallback? onTap,
   }) {
-    return Container(
-      width: 152,
-      margin: const EdgeInsets.only(left: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              CircleAvatar(
-                radius: 17,
-                backgroundColor: color.withValues(alpha: 0.12),
-                child: Icon(icon, size: 18, color: color),
-              ),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF4B5563),
-                ),
-              ),
-            ],
-          ),
-          Text(
-            amount,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: color,
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 152,
+        margin: const EdgeInsets.only(left: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
-          ),
-        ],
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                CircleAvatar(
+                  radius: 17,
+                  backgroundColor: color.withValues(alpha: 0.12),
+                  child: Icon(icon, size: 18, color: color),
+                ),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF4B5563),
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              amount,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -439,23 +575,30 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final net = _totalIncome - _totalExpense;
+    final screenTitles = ["الرئيسية", "شاشة الدخل", "شاشة الخرج"];
+    final currentList = _filteredItems;
+
     final banners = [
       (
-        'صافي رصيدك الحالي',
-        (net < 0 ? '-' : '') + _fmtNum(net),
-        'الدخل: ${_fmtNum(_totalIncome)}  •  الخرج: ${_fmtNum(_totalExpense)}',
+        "صافي رصيدك الحالي",
+        (net < 0 ? "-" : "") + _fmtNum(net),
+        "الدخل: \${_fmtNum(_totalIncome)}  •  الخرج: \${_fmtNum(_totalExpense)}",
         Icons.account_balance_wallet_rounded,
       ),
       (
-        'تقارير فورية وجاهزة',
-        '${_filteredItems.length} عملية',
-        'صدّر كشوفاتك بصيغة Excel أو PDF وشاركها بسهولة',
+        screenTitles[_navIndex],
+        "\${currentList.length} عملية",
+        _navIndex == 1
+            ? "استعراض وإضافة جميع عمليات الدخل"
+            : _navIndex == 2
+                ? "استعراض وإضافة جميع عمليات الخرج"
+                : "نظرة شاملة على ميزانيتك وتقاريرك",
         Icons.analytics_outlined,
       ),
       (
-        'إدارة مالية هادئة',
-        'مصروفاتي',
-        'تابع مصاريفك اليومية بدقة ووضوح في أي وقت',
+        "إدارة مالية هادئة",
+        "مصروفاتي",
+        "صدّر كشوفاتك بصيغة Excel أو PDF وشاركها بسهولة",
         Icons.verified_user_outlined,
       ),
     ];
@@ -464,12 +607,52 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: const Color(0xFF2B8A78),
+        foregroundColor: Colors.white,
+        onPressed: () => _openAddEntrySheet(
+          initialType: _navIndex == 1 ? "income" : "expense",
+        ),
+        icon: const Icon(Icons.add_rounded),
+        label: Text(
+          _navIndex == 1
+              ? "إضافة دخل"
+              : _navIndex == 2
+                  ? "إضافة خرج"
+                  : "إضافة عملية",
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _navIndex,
+        backgroundColor: Colors.white,
+        indicatorColor: const Color(0xFF2B8A78).withValues(alpha: 0.14),
+        onDestinationSelected: (idx) {
+          setState(() => _navIndex = idx);
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded, color: Color(0xFF2B8A78)),
+            label: "الرئيسية",
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.south_west_rounded),
+            selectedIcon: Icon(Icons.south_west_rounded, color: Color(0xFF059669)),
+            label: "الدخل",
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.north_east_rounded),
+            selectedIcon: Icon(Icons.north_east_rounded, color: Color(0xFFDC2626)),
+            label: "الخرج",
+          ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: () async => setState(() {}),
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            // الترويسة العلوية الزمردية بحواف سفلية دائرية
             SliverToBoxAdapter(
               child: Container(
                 width: double.infinity,
@@ -506,7 +689,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 foregroundColor: const Color(0xFF2B8A78),
                               ),
                               icon: const Icon(Icons.info_outline_rounded),
-                              tooltip: 'حول النظام',
+                              tooltip: "حول النظام",
                             ),
                             const SizedBox(width: 6),
                             IconButton(
@@ -516,7 +699,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 foregroundColor: Colors.white,
                               ),
                               icon: const Icon(Icons.table_chart_outlined),
-                              tooltip: 'تصدير Excel حقيقي (.xlsx)',
+                              tooltip: "تصدير Excel حقيقي (.xlsx)",
                             ),
                             const SizedBox(width: 6),
                             IconButton(
@@ -526,15 +709,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                 foregroundColor: Colors.white,
                               ),
                               icon: const Icon(Icons.picture_as_pdf_outlined),
-                              tooltip: 'تصدير PDF',
+                              tooltip: "تصدير PDF",
                             ),
                           ],
                         ),
-                        const Column(
+                        Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Text(
-                              'مصروفاتي',
+                            const Text(
+                              "مصروفاتي",
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 20,
@@ -542,8 +725,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                             Text(
-                              'Masroufati',
-                              style: TextStyle(
+                              screenTitles[_navIndex],
+                              style: const TextStyle(
                                 color: Colors.white70,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -553,9 +736,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     const Text(
-                      'مرحباً بك،',
+                      "مرحباً بك،",
                       style: TextStyle(
                         color: Colors.white70,
                         fontSize: 14,
@@ -563,9 +746,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    const Text(
-                      'أهلاً بك 👋',
-                      style: TextStyle(
+                    Text(
+                      "\${screenTitles[_navIndex]} 👋",
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
@@ -573,7 +756,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'ميزانيتك أولويتنا — كيف يمكننا تنظيم مصروفاتك اليوم؟',
+                      "ميزانيتك أولويتنا — كيف يمكننا تنظيم مصروفاتك اليوم؟",
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 13.5,
@@ -585,10 +768,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // بطاقة مميزة بعرض الشاشة + مؤشرات النقاط
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
                 child: Column(
                   children: [
                     GestureDetector(
@@ -697,30 +879,24 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // قسم بطاقات الملخص الأفقية مع "عرض الكل"
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'ملخص مصروفاتي',
-                      style: TextStyle(
+                    Text(
+                      "\${screenTitles[_navIndex]} • ملخص مصروفاتي",
+                      style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF111827),
                       ),
                     ),
                     GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const AboutScreen()),
-                        );
-                      },
+                      onTap: () => setState(() => _navIndex = 0),
                       child: const Text(
-                        'عرض الكل',
+                        "عرض الكل",
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
@@ -741,33 +917,35 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   children: [
                     _buildMiniSummaryTile(
-                      label: 'الدخل',
+                      label: "الدخل",
                       amount: _fmtNum(_totalIncome),
                       color: const Color(0xFF059669),
                       icon: Icons.south_west_rounded,
+                      onTap: () => setState(() => _navIndex = 1),
                     ),
                     _buildMiniSummaryTile(
-                      label: 'الخرج',
+                      label: "الخرج",
                       amount: _fmtNum(_totalExpense),
                       color: const Color(0xFFDC2626),
                       icon: Icons.north_east_rounded,
+                      onTap: () => setState(() => _navIndex = 2),
                     ),
                     _buildMiniSummaryTile(
-                      label: 'الصافي',
-                      amount: (net < 0 ? '-' : '') + _fmtNum(net),
+                      label: "الصافي",
+                      amount: (net < 0 ? "-" : "") + _fmtNum(net),
                       color: const Color(0xFF2B8A78),
                       icon: Icons.account_balance_rounded,
+                      onTap: () => setState(() => _navIndex = 0),
                     ),
                   ],
                 ),
               ),
             ),
 
-            // قائمة العمليات
-            if (_filteredItems.isEmpty)
+            if (currentList.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 36),
+                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 88),
                   child: Column(
                     children: [
                       CircleAvatar(
@@ -780,9 +958,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'لا توجد عمليات مسجلة حالياً',
-                        style: TextStyle(
+                      Text(
+                        _navIndex == 1
+                            ? "لا توجد عمليات دخل مسجلة حالياً"
+                            : _navIndex == 2
+                                ? "لا توجد عمليات خرج مسجلة حالياً"
+                                : "لا توجد عمليات مسجلة حالياً",
+                        style: const TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF111827),
@@ -790,7 +972,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'ستظهر عملياتك هنا بشكل أنيق ومنظم فور إضافتها.',
+                        "اضغط على زر الإضافة بالأسفل لتسجيل عملية جديدة.",
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
                       ),
@@ -800,12 +982,15 @@ class _HomeScreenState extends State<HomeScreen> {
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 92),
                 sliver: SliverList.separated(
-                  itemCount: _filteredItems.length,
+                  itemCount: currentList.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
-                    final item = _filteredItems[index];
+                    final item = currentList[index];
+                    final isIncome = item["type"] == "income";
+                    final color = isIncome ? const Color(0xFF059669) : const Color(0xFFDC2626);
+                    final amt = ((item["amount"] as num?)?.toDouble() ?? 0);
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       decoration: BoxDecoration(
@@ -817,22 +1002,43 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           CircleAvatar(
                             radius: 20,
-                            backgroundColor: const Color(0xFF2B8A78).withValues(alpha: 0.12),
-                            child: const Icon(
-                              Icons.payments_outlined,
-                              color: Color(0xFF2B8A78),
+                            backgroundColor: color.withValues(alpha: 0.12),
+                            child: Icon(
+                              isIncome ? Icons.south_west_rounded : Icons.north_east_rounded,
+                              color: color,
                               size: 20,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Text(
-                              item.toString(),
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF111827),
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  (item["title"] ?? "").toString(),
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF111827),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  (item["date"] ?? "").toString(),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF6B7280),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            (isIncome ? "+" : "-") + _fmtNum(amt),
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: color,
                             ),
                           ),
                         ],
