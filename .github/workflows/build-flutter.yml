@@ -22,7 +22,7 @@ jobs:
       - name: Enforce AGP 8.5.2
         run: |
           python3 scripts/fix_agp.py
-          grep -rn "8\.5\.2\|com.android.application" android/ || true
+          grep -rn "8.5.2\|com.android.application" android/ || true
       - run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
