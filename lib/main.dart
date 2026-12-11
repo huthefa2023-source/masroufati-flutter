@@ -25,6 +25,21 @@ class MasroufatiApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF2B8A78),
+          brightness: Brightness.light,
+          surface: Colors.white,
+        ),
+        scaffoldBackgroundColor: Colors.white,
+        appBarTheme: const AppBarTheme(
+          elevation: 0,
+          backgroundColor: Color(0xFF2B8A78),
+          foregroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+        ),
+      ),
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF0F766E),
           brightness: Brightness.light,
           surface: const Color(0xFFF8FAFC),
@@ -384,74 +399,68 @@ class _HomeScreenState extends State<HomeScreen> {
     await Share.shareXFiles([XFile(file.path)], text: 'تقرير مصروفاتي PDF');
   }
 
-  String _formatMoney(double value) {
-    final formatted = NumberFormat("#,##0.##", "en_US").format(value.abs());
-    return value < 0 ? "-$formatted" : formatted;
+  int _bannerIndex = 0;
+
+  String _fmtNum(double v) {
+    final s = NumberFormat("#,##0.##", "en_US").format(v.abs());
+    return v < 0 ? "-$s" : s;
   }
 
-  Widget _buildStatCard({
-    required String title,
-    required String value,
+  Widget _buildMiniSummaryTile({
+    required String label,
+    required String amount,
+    required Color color,
     required IconData icon,
-    required Color accentColor,
-    required Color badgeBg,
   }) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.025),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(
-                    color: badgeBg,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, size: 17, color: accentColor),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w800,
-                color: accentColor,
+    return Container(
+      width: 152,
+      margin: const EdgeInsets.only(left: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              CircleAvatar(
+                radius: 17,
+                backgroundColor: color.withValues(alpha: 0.12),
+                child: Icon(icon, size: 18, color: color),
               ),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF4B5563),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            amount,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: color,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -459,224 +468,409 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final net = _totalIncome - _totalExpense;
-    final theme = Theme.of(context);
+    final banners = [
+      (
+        'صافي رصيدك الحالي',
+        (net < 0 ? '-' : '') + _fmtNum(net),
+        'الدخل: ${_fmtNum(_totalIncome)}  •  الخرج: ${_fmtNum(_totalExpense)}',
+        Icons.account_balance_wallet_rounded,
+      ),
+      (
+        'تقارير فورية وجاهزة',
+        '${_filteredItems.length} عملية',
+        'صدّر كشوفاتك بصيغة Excel أو PDF وشاركها بسهولة',
+        Icons.analytics_outlined,
+      ),
+      (
+        'إدارة مالية هادئة',
+        'مصروفاتي',
+        'تابع مصاريفك اليومية بدقة ووضوح في أي وقت',
+        Icons.verified_user_outlined,
+      ),
+    ];
+
+    final activeBanner = banners[_bannerIndex % banners.length];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0F766E).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.account_balance_wallet_rounded,
-                color: Color(0xFF0F766E),
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'مصروفاتي',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
+      backgroundColor: Colors.white,
+      body: RefreshIndicator(
+        onRefresh: () async => setState(() {}),
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            // الترويسة العلوية الزمردية بحواف سفلية دائرية
+            SliverToBoxAdapter(
+              child: Container(
+                width: double.infinity,
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  MediaQuery.of(context).padding.top + 14,
+                  18,
+                  24,
+                ),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF2B8A78),
+                  borderRadius: BorderRadius.only(
+                    bottomLeft: Radius.circular(28),
+                    bottomRight: Radius.circular(28),
                   ),
                 ),
-                Text(
-                  'إدارة مريحة وواضحة لميزانيتك',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.info_outline_rounded),
-            tooltip: 'حول النظام',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const AboutScreen()),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'تصدير Excel حقيقي (.xlsx)',
-            onPressed: _exportRealExcel,
-            icon: const Icon(Icons.table_chart_outlined),
-          ),
-          IconButton(
-            tooltip: 'تصدير PDF',
-            onPressed: _exportPdf,
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            setState(() {});
-          },
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          _buildStatCard(
-                            title: 'الدخل',
-                            value: _formatMoney(_totalIncome),
-                            icon: Icons.south_west_rounded,
-                            accentColor: const Color(0xFF059669),
-                            badgeBg: const Color(0xFFD1FAE5),
-                          ),
-                          const SizedBox(width: 10),
-                          _buildStatCard(
-                            title: 'الخرج',
-                            value: _formatMoney(_totalExpense),
-                            icon: Icons.north_east_rounded,
-                            accentColor: const Color(0xFFDC2626),
-                            badgeBg: const Color(0xFFFEE2E2),
-                          ),
-                          const SizedBox(width: 10),
-                          _buildStatCard(
-                            title: 'الصافي',
-                            value: (net < 0 ? '-' : '') + _formatMoney(net),
-                            icon: Icons.account_balance_rounded,
-                            accentColor: net >= 0
-                                ? const Color(0xFF0F766E)
-                                : const Color(0xFFD97706),
-                            badgeBg: net >= 0
-                                ? const Color(0xFFCCFBF1)
-                                : const Color(0xFFFEF3C7),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
                           children: [
-                            const Icon(Icons.receipt_long_rounded, color: Color(0xFF0F766E), size: 20),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'العمليات المعروضة: ${_filteredItems.length}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13.5,
-                                  color: Color(0xFF1E293B),
-                                ),
+                            IconButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const AboutScreen()),
+                                );
+                              },
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: const Color(0xFF2B8A78),
+                              ),
+                              icon: const Icon(Icons.info_outline_rounded),
+                              tooltip: 'حول النظام',
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton(
+                              onPressed: _exportRealExcel,
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.white.withValues(alpha: 0.16),
+                                foregroundColor: Colors.white,
+                              ),
+                              icon: const Icon(Icons.table_chart_outlined),
+                              tooltip: 'تصدير Excel حقيقي (.xlsx)',
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton(
+                              onPressed: _exportPdf,
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.white.withValues(alpha: 0.16),
+                                foregroundColor: Colors.white,
+                              ),
+                              icon: const Icon(Icons.picture_as_pdf_outlined),
+                              tooltip: 'تصدير PDF',
+                            ),
+                          ],
+                        ),
+                        const Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              'مصروفاتي',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                             Text(
-                              'تصدير فوري متاح',
+                              'Masroufati',
                               style: TextStyle(
-                                fontWeight: FontWeight.w600,
+                                color: Colors.white70,
                                 fontSize: 12,
-                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'مرحباً بك،',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'أهلاً بك 👋',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'ميزانيتك أولويتنا — كيف يمكننا تنظيم مصروفاتك اليوم؟',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // بطاقة مميزة بعرض الشاشة + مؤشرات النقاط
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+                child: Column(
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _bannerIndex = (_bannerIndex + 1) % banners.length;
+                        });
+                      },
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(22),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                            colors: [
+                              Color(0xFF2B8A78),
+                              Color(0xFF1F6B5D),
+                            ],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF2B8A78).withValues(alpha: 0.22),
+                              blurRadius: 14,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    activeBanner.$1,
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    activeBanner.$2,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 23,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    activeBanner.$3,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12.5,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: Icon(
+                                activeBanner.$4,
+                                color: Colors.white,
+                                size: 32,
                               ),
                             ),
                           ],
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(banners.length, (i) {
+                        final selected = i == (_bannerIndex % banners.length);
+                        return GestureDetector(
+                          onTap: () => setState(() => _bannerIndex = i),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: selected ? 18 : 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? const Color(0xFF2B8A78)
+                                  : const Color(0xFFD1D5DB),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // قسم بطاقات الملخص الأفقية مع "عرض الكل"
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'ملخص مصروفاتي',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const AboutScreen()),
+                        );
+                      },
+                      child: const Text(
+                        'عرض الكل',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF2B8A78),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 108,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    _buildMiniSummaryTile(
+                      label: 'الدخل',
+                      amount: _fmtNum(_totalIncome),
+                      color: const Color(0xFF059669),
+                      icon: Icons.south_west_rounded,
+                    ),
+                    _buildMiniSummaryTile(
+                      label: 'الخرج',
+                      amount: _fmtNum(_totalExpense),
+                      color: const Color(0xFFDC2626),
+                      icon: Icons.north_east_rounded,
+                    ),
+                    _buildMiniSummaryTile(
+                      label: 'الصافي',
+                      amount: (net < 0 ? '-' : '') + _fmtNum(net),
+                      color: const Color(0xFF2B8A78),
+                      icon: Icons.account_balance_rounded,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // قائمة العمليات
+            if (_filteredItems.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 36),
+                  child: Column(
+                    children: [
+                      CircleAvatar(
+                        radius: 30,
+                        backgroundColor: const Color(0xFF2B8A78).withValues(alpha: 0.1),
+                        child: const Icon(
+                          Icons.receipt_long_outlined,
+                          size: 30,
+                          color: Color(0xFF2B8A78),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'لا توجد عمليات مسجلة حالياً',
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'ستظهر عملياتك هنا بشكل أنيق ومنظم فور إضافتها.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+                      ),
                     ],
                   ),
                 ),
-              ),
-              if (_filteredItems.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(28),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                sliver: SliverList.separated(
+                  itemCount: _filteredItems.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final item = _filteredItems[index];
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFFE5E7EB)),
+                      ),
+                      child: Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(18),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0F766E).withValues(alpha: 0.08),
-                              shape: BoxShape.circle,
-                            ),
+                          CircleAvatar(
+                            radius: 20,
+                            backgroundColor: const Color(0xFF2B8A78).withValues(alpha: 0.12),
                             child: const Icon(
-                              Icons.wallet_outlined,
-                              size: 42,
-                              color: Color(0xFF0F766E),
+                              Icons.payments_outlined,
+                              color: Color(0xFF2B8A78),
+                              size: 20,
                             ),
                           ),
-                          const SizedBox(height: 14),
-                          const Text(
-                            'لا توجد عمليات مطابقة حالياً',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF0F172A),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'أضف دخلاً أو مصروفاً جديداً أو راجع خيارات التصفية والتصدير من شريط الأعلى.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF64748B),
-                              height: 1.5,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              item.toString(),
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF111827),
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
-                  sliver: SliverList.separated(
-                    itemCount: _filteredItems.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final item = _filteredItems[index];
-                      return Card(
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          title: Text(
-                            item.toString(),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14.5,
-                              color: Color(0xFF0F172A),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+                    );
+                  },
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
