@@ -367,19 +367,17 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('مصروفاتي'),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.info_outline_rounded),
-              tooltip: 'حول النظام',
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const AboutScreen()),
-                );
-              },
-            ),
-          ],
         actions: [
+          IconButton(
+            icon: const Icon(Icons.info_outline_rounded),
+            tooltip: 'حول النظام',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AboutScreen()),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'تصدير Excel حقيقي (.xlsx)',
             onPressed: _exportRealExcel,
