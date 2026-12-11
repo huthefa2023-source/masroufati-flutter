@@ -19,10 +19,10 @@ jobs:
       - name: Ensure Android wrapper files
         run: flutter create --platforms=android --org com.huthefa .
       - run: flutter pub get
-      - name: Enforce AGP 8.11.1
+      - name: Enforce AGP 9.1.1
         run: |
           python3 scripts/fix_agp.py
-          grep -rn "8.11.1\|com.android.application" android/ || true
+          grep -rn "9.1.1\|com.android.application" android/ || true
       - run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
