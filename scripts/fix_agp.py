@@ -17,3 +17,10 @@ for kts in pathlib.Path("android").rglob("*.gradle.kts"):
     if groovy.exists():
         kts.unlink()
         print("Removed conflicting kts:", kts)
+
+for p in pathlib.Path("android").rglob("*.gradle*"):
+    s = p.read_text(encoding="utf-8")
+    s2 = re.sub(r"\b(compileSdk|compileSdkVersion)\s*=?\s*(flutter\.compileSdkVersion|\d+)", r"\1 = 36", s)
+    s2 = re.sub(r"\b(targetSdk|targetSdkVersion)\s*=?\s*(flutter\.targetSdkVersion|\d+)", r"\1 = 36", s2)
+    if s2 != s:
+        p.write_text(s2, encoding="utf-8")
