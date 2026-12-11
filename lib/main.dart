@@ -358,7 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int _bannerIndex = 0;
   int _navIndex = 0; // 0: الرئيسية، 1: الدخل، 2: الخرج
-  final List> _entries = [];
+  final List<Map<String, dynamic>> _entries = [];
 
   double get _totalIncome {
     double sum = 0;
