@@ -1,3 +1,4 @@
+import 'package:masroufati_flutter/screens/about_screen.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:excel/excel.dart' as xls;
@@ -366,6 +367,18 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('مصروفاتي'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.info_outline_rounded),
+              tooltip: 'حول النظام',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AboutScreen()),
+                );
+              },
+            ),
+          ],
         actions: [
           IconButton(
             tooltip: 'تصدير Excel حقيقي (.xlsx)',
