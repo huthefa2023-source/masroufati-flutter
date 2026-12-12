@@ -365,7 +365,6 @@ class _HomeScreenState extends State<HomeScreen> {
   int _bannerIndex = 0;
   int _navIndex = 0; // 0: الرئيسية، 1: الدخل، 2: الخرج
   String? _overrideLang; // 'ar' أو 'en' أو null للتلقائي
-  String _searchQuery = "";
   final List<Map<String, dynamic>> _entries = [];
 
   static const List<Map<String, String>> _categories = [
