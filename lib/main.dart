@@ -259,99 +259,105 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _exportRealExcel() async {
     if (_filteredItems.isEmpty) return;
 
-    final workbook = xls.Excel.createExcel();
-    final sheet = workbook['تقرير_مصروفاتي'];
-    workbook.delete('Sheet1');
-    sheet.isRTL = true;
+    final excel = xls.Excel.createEncoder();
+    final sheet = excel["Masroufati"];
 
     sheet.appendRow([
-      xls.TextCellValue('#'),
-      xls.TextCellValue('النوع'),
-      xls.TextCellValue('البيان'),
-      xls.TextCellValue('التصنيف'),
-      xls.TextCellValue('المبلغ'),
-      xls.TextCellValue('التاريخ'),
-      xls.TextCellValue('الملاحظات'),
+      xls.TextCellValue("Date"),
+      xls.TextCellValue("Title"),
+      xls.TextCellValue("Category"),
+      xls.TextCellValue("Type"),
+      xls.TextCellValue("Amount"),
+      xls.TextCellValue("Note"),
     ]);
 
     for (int i = 0; i < _filteredItems.length; i++) {
       final item = _filteredItems[i];
+      final amt = ((item["amount"] as num?)?.toDouble() ?? 0);
+      final isInc = item["type"] == "income";
       sheet.appendRow([
-        xls.IntCellValue(i + 1),
-        xls.TextCellValue(item.type == 'income' ? 'دخل' : 'خرج'),
-        xls.TextCellValue(item.title),
-        xls.TextCellValue(item.category),
-        xls.DoubleCellValue(item.amount),
-        xls.TextCellValue(item.date),
-        xls.TextCellValue(item.notes.isEmpty ? '-' : item.notes),
+        xls.TextCellValue((item["date"] ?? "").toString()),
+        xls.TextCellValue((item["title"] ?? "").toString()),
+        xls.TextCellValue(_categoryLabel(item["category"]?.toString(), false)),
+        xls.TextCellValue(isInc ? "Income" : "Expense"),
+        xls.DoubleCellValue(amt),
+        xls.TextCellValue((item["note"] ?? "").toString()),
       ]);
     }
 
-    sheet.appendRow([]);
+    sheet.appendRow([xls.TextCellValue("")]);
     sheet.appendRow([
-      xls.TextCellValue('إجمالي الدخل'),
+      xls.TextCellValue("Total Income"),
       xls.DoubleCellValue(_totalIncome),
-      xls.TextCellValue('إجمالي الخرج'),
+    ]);
+    sheet.appendRow([
+      xls.TextCellValue("Total Expense"),
       xls.DoubleCellValue(_totalExpense),
-      xls.TextCellValue('الصافي'),
+    ]);
+    sheet.appendRow([
+      xls.TextCellValue("Net Balance"),
       xls.DoubleCellValue(_totalIncome - _totalExpense),
     ]);
 
-    final bytes = workbook.save();
+    final bytes = excel.encode();
     if (bytes == null) return;
 
     final dir = await getTemporaryDirectory();
-    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    final file = File('${dir.path}/masroufati-report-$today.xlsx');
+    final ts = DateFormat("yyyyMMdd_HHmmss").format(DateTime.now());
+    final file = File("${dir.path}/masroufati_report_$ts.xlsx");
     await file.writeAsBytes(bytes, flush: true);
 
-    await Share.shareXFiles([XFile(file.path)], text: 'تقرير مصروفاتي Excel');
+    await Share.shareXFiles([XFile(file.path)], text: "تقرير مصروفاتي Excel");
   }
 
   Future<void> _exportPdf() async {
     if (_filteredItems.isEmpty) return;
 
-    final doc = pw.Document();
-    doc.addPage(
-      pw.Page(
-        pageFormat: PdfPageFormat.a4,
-        build: (pw.Context context) {
-          return pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text(
-                'Masroufati Report - ${DateFormat('yyyy-MM-dd').format(DateTime.now())}',
-                style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
-              ),
-              pw.SizedBox(height: 8),
-              pw.Text(
-                'Income: ${_numFmt.format(_totalIncome)} | Expense: ${_numFmt.format(_totalExpense)} | Net: ${_numFmt.format(_totalIncome - _totalExpense)}',
-              ),
-              pw.SizedBox(height: 16),
-              pw.TableHelper.fromTextArray(
-                headers: ['#', 'Type', 'Title', 'Category', 'Amount', 'Date'],
-                data: List.generate(_filteredItems.length, (i) {
-                  final item = _filteredItems[i];
-                  return [
-                    '${i + 1}',
-                    item.type,
-                    item.title,
-                    item.category,
-                    _numFmt.format(item.amount),
-                    item.date,
-                  ];
-                }),
-              ),
-            ],
-          );
-        },
+    final pdf = pw.Document();
+    final rows = _filteredItems.map((item) {
+      final amt = ((item["amount"] as num?)?.toDouble() ?? 0);
+      final isInc = item["type"] == "income";
+      final cat = _categoryLabel(item["category"]?.toString(), false);
+      final note = (item["note"] ?? "").toString();
+      return [
+        (item["date"] ?? "").toString(),
+        (item["title"] ?? "").toString(),
+        cat,
+        isInc ? "Income" : "Expense",
+        _numFmt.format(amt),
+        note,
+      ];
+    }).toList();
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: pdf_lib.PdfPageFormat.a4,
+        build: (ctx) => [
+          pw.Header(
+            level: 0,
+            child: pw.Text(
+              "Masroufati Report - ${_numFmt.format(_totalIncome - _totalExpense)}",
+              style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
+            ),
+          ),
+          pw.SizedBox(height: 8),
+          pw.Text(
+            "Income: ${_numFmt.format(_totalIncome)} | Expense: ${_numFmt.format(_totalExpense)} | Net: ${_numFmt.format(_totalIncome - _totalExpense)}",
+            style: const pw.TextStyle(fontSize: 12),
+          ),
+          pw.SizedBox(height: 14),
+          pw.TableHelper.fromTextArray(
+            headers: const ["Date", "Title", "Category", "Type", "Amount", "Note"],
+            data: rows,
+          ),
+        ],
       ),
     );
 
     final dir = await getTemporaryDirectory();
-    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    final file = File('${dir.path}/masroufati-report-$today.pdf');
-    await file.writeAsBytes(await doc.save(), flush: true);
+    final ts = DateFormat("yyyyMMdd_HHmmss").format(DateTime.now());
+    final file = File("${dir.path}/masroufati_report_$ts.pdf");
+    await file.writeAsBytes(await pdf.save(), flush: true);
 
     await Share.shareXFiles([XFile(file.path)], text: 'تقرير مصروفاتي PDF');
   }
