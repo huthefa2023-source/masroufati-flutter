@@ -259,7 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _exportRealExcel() async {
     if (_filteredItems.isEmpty) return;
 
-    final excel = xls.Excel.createEncoder();
+    final excel = xls.Excel.createExcel();
     final sheet = excel["Masroufati"];
 
     sheet.appendRow([
@@ -331,7 +331,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: pdf_lib.PdfPageFormat.a4,
+        pageFormat: pw.PdfPageFormat.a4,
         build: (ctx) => [
           pw.Header(
             level: 0,
