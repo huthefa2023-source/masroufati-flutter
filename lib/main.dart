@@ -331,7 +331,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: pw.PdfPageFormat.a4,
+        pageFormat: PdfPageFormat.a4,
         build: (ctx) => [
           pw.Header(
             level: 0,
