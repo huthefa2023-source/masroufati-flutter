@@ -360,9 +360,9 @@ class _HomeScreenState extends State<HomeScreen> {
   int _navIndex = 0; // 0: الرئيسية، 1: الدخل، 2: الخرج
   String? _overrideLang; // 'ar' أو 'en' أو null للتلقائي
   String _searchQuery = "";
-  final List> _entries = [];
+  final List<Map<String, dynamic>> _entries = [];
 
-  static const List> _categories = [
+  static const List<Map<String, String>> _categories = [
     {"key": "food", "ar": "طعام", "en": "Food"},
     {"key": "transport", "ar": "مواصلات", "en": "Transport"},
     {"key": "bills", "ar": "فواتير", "en": "Bills"},
@@ -404,7 +404,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return sum;
   }
 
-  List> get _filteredItems {
+  List<Map<String, dynamic>> get _filteredItems {
     final q = _searchQuery.trim().toLowerCase();
     return _entries.where((e) {
       if (_navIndex == 1 && e["type"] != "income") return false;
