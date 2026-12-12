@@ -359,15 +359,29 @@ class _HomeScreenState extends State<HomeScreen> {
   int _bannerIndex = 0;
   int _navIndex = 0; // 0: الرئيسية، 1: الدخل، 2: الخرج
   String? _overrideLang; // 'ar' أو 'en' أو null للتلقائي
+  String _searchQuery = "";
   final List> _entries = [];
+
+  static const List> _categories = [
+    {"key": "food", "ar": "طعام", "en": "Food"},
+    {"key": "transport", "ar": "مواصلات", "en": "Transport"},
+    {"key": "bills", "ar": "فواتير", "en": "Bills"},
+    {"key": "salary", "ar": "راتب", "en": "Salary"},
+    {"key": "other", "ar": "أخرى", "en": "Other"},
+  ];
+
+  String _categoryLabel(String? key, bool isEn) {
+    for (final c in _categories) {
+      if (c["key"] == key) {
+        return isEn ? (c["en"] ?? "Other") : (c["ar"] ?? "أخرى");
+      }
+    }
+    return isEn ? "Other" : "أخرى";
+  }
 
   bool _isEnglish(BuildContext context) {
     if (_overrideLang != null) return _overrideLang == 'en';
     return Localizations.localeOf(context).languageCode.toLowerCase() == 'en';
-  }
-
-  String _t(BuildContext context, String ar, String en) {
-    return _isEnglish(context) ? en : ar;
   }
 
   double get _totalIncome {
@@ -391,13 +405,22 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List> get _filteredItems {
-    if (_navIndex == 1) {
-      return _entries.where((e) => e["type"] == "income").toList();
-    }
-    if (_navIndex == 2) {
-      return _entries.where((e) => e["type"] == "expense").toList();
-    }
-    return _entries;
+    final q = _searchQuery.trim().toLowerCase();
+    return _entries.where((e) {
+      if (_navIndex == 1 && e["type"] != "income") return false;
+      if (_navIndex == 2 && e["type"] != "expense") return false;
+      if (q.isEmpty) return true;
+      final title = (e["title"] ?? "").toString().toLowerCase();
+      final note = (e["note"] ?? "").toString().toLowerCase();
+      final catKey = (e["category"] ?? "").toString().toLowerCase();
+      final catAr = _categoryLabel(e["category"]?.toString(), false).toLowerCase();
+      final catEn = _categoryLabel(e["category"]?.toString(), true).toLowerCase();
+      return title.contains(q) ||
+          note.contains(q) ||
+          catKey.contains(q) ||
+          catAr.contains(q) ||
+          catEn.contains(q);
+    }).toList();
   }
 
   String _fmtNum(double v) {
@@ -414,8 +437,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openAddEntrySheet({String initialType = "expense"}) {
     String selectedType = initialType;
+    String selectedCategory = initialType == "income" ? "salary" : "food";
     final titleCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
+    final noteCtrl = TextEditingController();
 
     showModalBottomSheet(
       context: context,
@@ -437,92 +462,145 @@ class _HomeScreenState extends State<HomeScreen> {
                   20,
                   MediaQuery.of(ctx).viewInsets.bottom + 24,
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      isEn ? "Add New Entry" : "إضافة عملية جديدة",
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF111827),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    SegmentedButton<String>(
-                      segments: [
-                        ButtonSegment(
-                          value: "expense",
-                          label: Text(isEn ? "Expense" : "خرج"),
-                          icon: const Icon(Icons.north_east_rounded),
-                        ),
-                        ButtonSegment(
-                          value: "income",
-                          label: Text(isEn ? "Income" : "دخل"),
-                          icon: const Icon(Icons.south_west_rounded),
-                        ),
-                      ],
-                      selected: {selectedType},
-                      onSelectionChanged: (val) {
-                        setModalState(() => selectedType = val.first);
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: amountCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(
-                        labelText: isEn ? "Amount" : "المبلغ",
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        isEn ? "Add New Entry" : "إضافة عملية جديدة",
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF111827),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: titleCtrl,
-                      decoration: InputDecoration(
-                        labelText: isEn ? "Description" : "البيان / الوصف",
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF2B8A78),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      onPressed: () {
-                        final amount = double.tryParse(amountCtrl.text.trim()) ?? 0;
-                        if (amount <= 0) return;
-                        final desc = titleCtrl.text.trim().isEmpty
-                            ? (selectedType == "income"
-                                ? (isEn ? "New Income" : "إيراد جديد")
-                                : (isEn ? "New Expense" : "مصروف جديد"))
-                            : titleCtrl.text.trim();
-                        setState(() {
-                          _entries.insert(0, {
-                            "title": desc,
-                            "amount": amount,
-                            "type": selectedType,
-                            "date": DateFormat("yyyy-MM-dd").format(DateTime.now()),
+                      const SizedBox(height: 14),
+                      SegmentedButton<String>(
+                        segments: [
+                          ButtonSegment(
+                            value: "expense",
+                            label: Text(isEn ? "Expense" : "خرج"),
+                            icon: const Icon(Icons.north_east_rounded),
+                          ),
+                          ButtonSegment(
+                            value: "income",
+                            label: Text(isEn ? "Income" : "دخل"),
+                            icon: const Icon(Icons.south_west_rounded),
+                          ),
+                        ],
+                        selected: {selectedType},
+                        onSelectionChanged: (val) {
+                          setModalState(() {
+                            selectedType = val.first;
+                            if (selectedType == "income" && selectedCategory == "food") {
+                              selectedCategory = "salary";
+                            } else if (selectedType == "expense" && selectedCategory == "salary") {
+                              selectedCategory = "food";
+                            }
                           });
-                        });
-                        Navigator.pop(ctx);
-                      },
-                      child: Text(
-                        isEn ? "Save Entry" : "حفظ العملية",
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        },
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 14),
+                      Text(
+                        isEn ? "Category" : "الفئة",
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF374151),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: _categories.map((cat) {
+                          final key = cat["key"] ?? "other";
+                          final label = isEn ? (cat["en"] ?? "") : (cat["ar"] ?? "");
+                          final active = selectedCategory == key;
+                          return ChoiceChip(
+                            label: Text(label),
+                            selected: active,
+                            selectedColor: const Color(0xFF2B8A78).withValues(alpha: 0.16),
+                            labelStyle: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: active ? const Color(0xFF2B8A78) : const Color(0xFF374151),
+                            ),
+                            onSelected: (_) {
+                              setModalState(() => selectedCategory = key);
+                            },
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: amountCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: InputDecoration(
+                          labelText: isEn ? "Amount" : "المبلغ",
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: titleCtrl,
+                        decoration: InputDecoration(
+                          labelText: isEn ? "Description" : "البيان / الوصف",
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: noteCtrl,
+                        decoration: InputDecoration(
+                          labelText: isEn ? "Notes (Optional)" : "ملاحظات (اختياري)",
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF2B8A78),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: () {
+                          final amount = double.tryParse(amountCtrl.text.trim()) ?? 0;
+                          if (amount <= 0) return;
+                          final desc = titleCtrl.text.trim().isEmpty
+                              ? (selectedType == "income"
+                                  ? (isEn ? "New Income" : "إيراد جديد")
+                                  : (isEn ? "New Expense" : "مصروف جديد"))
+                              : titleCtrl.text.trim();
+                          final note = noteCtrl.text.trim();
+                          setState(() {
+                            _entries.insert(0, {
+                              "title": desc,
+                              "amount": amount,
+                              "type": selectedType,
+                              "category": selectedCategory,
+                              "note": note,
+                              "date": DateFormat("yyyy-MM-dd").format(DateTime.now()),
+                            });
+                          });
+                          Navigator.pop(ctx);
+                        },
+                        child: Text(
+                          isEn ? "Save Entry" : "حفظ العملية",
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
@@ -945,7 +1023,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       GestureDetector(
-                        onTap: () => setState(() => _navIndex = 0),
+                        onTap: () => setState(() {
+                          _navIndex = 0;
+                          _searchQuery = "";
+                        }),
                         child: Text(
                           isEn ? "View All" : "عرض الكل",
                           style: const TextStyle(
@@ -991,6 +1072,31 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: TextField(
+                    onChanged: (v) => setState(() => _searchQuery = v),
+                    decoration: InputDecoration(
+                      hintText: isEn
+                          ? "Search by title, category, or note..."
+                          : "ابحث بالبيان أو الفئة أو الملاحظة...",
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      filled: true,
+                      fillColor: const Color(0xFFF9FAFB),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               if (currentList.isEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -1033,7 +1139,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 92),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
                   sliver: SliverList.separated(
                     itemCount: currentList.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
@@ -1042,8 +1148,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       final isIncome = item["type"] == "income";
                       final color = isIncome ? const Color(0xFF059669) : const Color(0xFFDC2626);
                       final amt = ((item["amount"] as num?)?.toDouble() ?? 0);
+                      final catText = _categoryLabel(item["category"]?.toString(), isEn);
+                      final noteText = (item["note"] ?? "").toString().trim();
+                      final dateText = (item["date"] ?? "").toString();
+
                       return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(18),
@@ -1073,24 +1183,57 @@ class _HomeScreenState extends State<HomeScreen> {
                                       color: Color(0xFF111827),
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 3),
                                   Text(
-                                    (item["date"] ?? "").toString(),
+                                    "$catText • $dateText",
                                     style: const TextStyle(
                                       fontSize: 12,
-                                      color: Color(0xFF6B7280),
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF4B5563),
                                     ),
                                   ),
+                                  if (noteText.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      noteText,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        color: Color(0xFF6B7280),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
-                            Text(
-                              (isIncome ? "+" : "-") + _fmtNum(amt),
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: color,
-                              ),
+                            const SizedBox(width: 8),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  (isIncome ? "+" : "-") + _fmtNum(amt),
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: color,
+                                  ),
+                                ),
+                                IconButton(
+                                  onPressed: () {
+                                    setState(() => _entries.remove(item));
+                                  },
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 18,
+                                    color: Color(0xFF9CA3AF),
+                                  ),
+                                  tooltip: isEn ? "Delete" : "حذف",
+                                ),
+                              ],
                             ),
                           ],
                         ),
